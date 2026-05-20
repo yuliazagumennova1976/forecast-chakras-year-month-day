@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<!-- saved from url=(0012)about:srcdoc -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+				
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<style>
+					body {
+						background-color: white; /* Ensure the iframe has a white background */
+					}
+				</style>
+				<script>
+					var Z_CDN_WHITELIST = [
+						'cdn.jsdelivr.net',
+						'cdnjs.cloudflare.com',
+						'cdn.tailwindcss.com',
+						'unpkg.com',
+						'fonts.googleapis.com',
+						'd3js.org',
+						'cdn.babylonjs.com',
+						'html2canvas.hertzen.com',
+						'code.jquery.com',
+						'cdn.datatables.net',
+						'kit.fontawesome.com',
+						'code.createjs.com',
+						'cdn.plot.ly',
+						'fonts.gstatic.com',
+						'www.rgraph.net',
+						'api.mapbox.com',
+						'polyfill.io',
+						'cdn.quilljs.com',
+						'picsum.photos',
+						'esm.sh'
+					];
+
+					function z_isUrlInWhitelist(url) {
+						if (!url || typeof url !== 'string') {
+							return false;
+						}
+						try {
+							const urlObj = new URL(url);
+							const hostname = urlObj.hostname;
+							return Z_CDN_WHITELIST.some(domain => hostname === domain);
+						} catch (e) {
+							return false;
+						}
+					}
+
+						function z_proxyCdnUrl(url) {
+						if (!url || !url.startsWith('http')) {
+							return url;
+						}
+							if (!z_isUrlInWhitelist(url)) {
+							return url;
+						}
+						if (!url.startsWith('https://artifacts-cdn.chatglm.site/')) {
+							return 'https://artifacts-cdn.chatglm.site/' + url;
+						}
+						return url;
+					}
+					
+					// 增强版外部链接拦截 - 适合放在模板字符串中
+					document.addEventListener('click', function (ev) {
+						try {
+							const anchor = ev.target?.closest?.('a[href]') || null;
+							if (!anchor) return;
+
+							let href = anchor.getAttribute('href')?.trim() || '';
+							if (!href) return;
+
+							if (href.startsWith('javascript:')) return;
+
+							// 新需求：href="#" 的链接完全阻止跳转和任何行为
+							if (href === '#') {
+								ev.preventDefault();
+								return;
+							}
+
+							// 处理其他内部锚点（如 #about、#contact 等）
+							if (href.startsWith('#')) {
+								const rawId = href.slice(1);
+								if (!rawId) return;
+
+								const id = decodeURIComponent(rawId);
+								const target = 
+									document.getElementById(id) ||
+									document.querySelector('a[name="' + id.replace(/"/g, '\"') + '"]') ||
+									document.querySelector('[name="' + id.replace(/"/g, '\"') + '"]');
+
+								if (target && target.scrollIntoView) {
+									ev.preventDefault();
+									try {
+										history.pushState(null, '', href);
+									} catch (e) {}
+									target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+								}
+								return;
+							}
+
+							// 处理外部链接
+							let url;
+							try {
+								url = new URL(href, window.location.href);
+							} catch (e) {
+								return;
+							}
+
+							if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+							const isExternal = url.hostname !== window.location.hostname;
+
+							if (isExternal || anchor.getAttribute('target') === '_blank') {
+								ev.preventDefault();
+								window.open(url.toString(), '_blank', 'noopener,noreferrer');
+							}
+
+						} catch (e) {
+							// 出错时不阻止默认行为
+						}
+					}, true);
+
+					// 1. 暴力清除函数：从 DOM 层面抹除 onclick 属性
+					var Z_removeInlineOnclick = function () {
+						// 专门锁定 href="#" 且带有 onclick 的 a 标签
+						const targetedLinks = document.querySelectorAll('a[href="#"][onclick]');
+						for (let i = 0; i < targetedLinks.length; i++) {
+							targetedLinks[i].removeAttribute('onclick');
+							targetedLinks[i].onclick = null; // 确保 JS 层的赋值也被清理
+						}
+					};
+					// 3. 动态监测：防止页面通过异步加载重新生成带 onclick 的元素
+					var z_observer = new MutationObserver(function () {
+						Z_removeInlineOnclick();
+					});
+
+					z_observer.observe(document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ['onclick']
+					});
+
+					// 4. 初始化执行一次
+					Z_removeInlineOnclick();
+
+					const Z_rawCreateElement = document.createElement;
+
+					document.createElement = function (tagName, ...args) {
+						const el = Z_rawCreateElement.call(this, tagName, ...args);
+
+						if (tagName.toLowerCase() === 'script') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let srcValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'src' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									srcValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'src', {
+								get: function() {
+									return srcValue || rawGetAttribute.call(this, 'src') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										srcValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'src', srcValue);
+									} else {
+										srcValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						if (tagName.toLowerCase() === 'link') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let hrefValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'href' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									hrefValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'href', {
+								get: function() {
+									return hrefValue || rawGetAttribute.call(this, 'href') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										hrefValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'href', hrefValue);
+									} else {
+										hrefValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						return el;
+					};
+
+					const Z_OriginalXMLHttpRequest = window.XMLHttpRequest;
+					window.XMLHttpRequest = function (...args) {
+						const xhr = new Z_OriginalXMLHttpRequest(...args);
+						const rawOpen = xhr.open;
+
+						xhr.open = function (method, url, ...rest) {
+							if (typeof url === 'string') {
+								const methodUpper = (method || '').toUpperCase();
+								if (methodUpper === 'GET' && z_isUrlInWhitelist(url)) {
+									url = z_proxyCdnUrl(url);
+								}
+							}
+							return rawOpen.call(this, method, url, ...rest);
+						};
+
+						return xhr;
+					};
+
+					window.XMLHttpRequest.prototype = Z_OriginalXMLHttpRequest.prototype;
+					Object.setPrototypeOf(window.XMLHttpRequest, Z_OriginalXMLHttpRequest);
+
+					const z_originalFetch = window.fetch;
+					window.fetch = async function (...args) {
+						if (args.length > 0) {
+							let url = '';
+							let method = 'GET';
+							
+							if (typeof args[0] === 'string') {
+								url = args[0];
+								if (args[1] && args[1].method) {
+									method = args[1].method.toUpperCase();
+								}
+								if (method === 'GET' && z_isUrlInWhitelist(url)) {
+									args[0] = z_proxyCdnUrl(url);
+								}
+							} else if (args[0] instanceof Request) {
+								const originalUrl = args[0].url;
+								method = (args[0].method || 'GET').toUpperCase();
+								if (method === 'GET' && z_isUrlInWhitelist(originalUrl)) {
+									const proxiedUrl = z_proxyCdnUrl(originalUrl);
+									if (proxiedUrl !== originalUrl) {
+										args[0] = new Request(proxiedUrl, args[0]);
+									}
+								}
+							}
+						}
+						return z_originalFetch.apply(this, args);
+					};
+				</script>
+			</head>
+			<body>
+				
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Прогностика по чакрам | Юлия Загумённова</title>
+    <link rel="preconnect" href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://artifacts-cdn.chatglm.site/https://fonts.gstatic.com" crossorigin="">
+    <link href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&amp;family=Montserrat:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050505;
+            --card-bg: rgba(20, 20, 20, 0.7);
+            --gold: #D4AF37;
+            --gold-hover: #F5D060;
+            --gold-dim: #8a7322;
+            --text-main: #E0E0E0;
+            --text-muted: #A0A0A0;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 0%, #1a1507 0%, #050505 60%);
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; overflow-x: hidden;
+        }
+
+        .starfall-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 0; overflow: hidden;
+        }
+
+        .star {
+            position: absolute; top: -10px;
+            background: radial-gradient(circle, var(--gold) 0%, transparent 70%);
+            border-radius: 50%; opacity: 0; animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            0% { opacity: 0; transform: translateY(0) translateX(0); }
+            20% { opacity: 0.6; } 80% { opacity: 0.4; }
+            100% { opacity: 0; transform: translateY(100vh) translateX(50px); }
+        }
+
+        .content-wrapper {
+            position: relative; z-index: 1; width: 100%; max-width: 500px;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; box-sizing: border-box;
+        }
+
+        .brand-text {
+            font-family: 'Cormorant Garamond', serif; color: var(--gold);
+            font-size: 16px; letter-spacing: 4px; text-transform: uppercase;
+            text-align: center; margin: 30px 0 40px 0; font-weight: 600;
+            border-bottom: 1px solid var(--gold-dim); border-top: 1px solid var(--gold-dim);
+            padding: 10px 0; width: 100%;
+        }
+
+        h1 {
+            font-family: 'Cormorant Garamond', serif; text-align: center;
+            color: var(--gold); font-size: 32px; margin: 0 0 30px 0; font-weight: 700;
+            text-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+        }
+
+        .input-group {
+            display: flex; flex-direction: column; gap: 8px; width: 100%; margin-bottom: 20px;
+        }
+
+        label {
+            font-size: 13px; color: var(--text-muted); text-transform: uppercase;
+            letter-spacing: 1px; font-weight: 500;
+        }
+
+        input {
+            background-color: rgba(255, 255, 255, 0.05); border: 1px solid var(--gold-dim);
+            border-radius: 4px; padding: 15px; color: var(--text-main); font-size: 16px;
+            outline: none; transition: all 0.3s; font-family: 'Montserrat', sans-serif;
+        }
+
+        input:focus {
+            border-color: var(--gold); background-color: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.1);
+        }
+
+        .row { display: flex; gap: 15px; width: 100%; }
+        .row .input-group { flex: 1; }
+
+        button.calculate-btn {
+            background: linear-gradient(135deg, var(--gold), #B8860B); border: none;
+            border-radius: 4px; padding: 18px; color: #000; font-size: 14px;
+            font-weight: 700; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+            letter-spacing: 3px; width: 100%; margin-top: 10px; font-family: 'Montserrat', sans-serif;
+            box-shadow: 0 4px 15px rgba(212, 175, 55, 0.2); position: relative; overflow: hidden;
+        }
+
+        button.calculate-btn:hover {
+            transform: translateY(-2px); box-shadow: 0 10px 30px rgba(212, 175, 55, 0.3);
+        }
+
+        button.calculate-btn:active { transform: scale(0.98); }
+
+        button.calculate-btn.loading {
+            pointer-events: none; background: linear-gradient(135deg, #8a7322, #6b5a1b); color: transparent;
+        }
+
+        button.calculate-btn.loading::after {
+            content: "✨ Расчёт..."; color: #000; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; align-items: center; justify-content: center; animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+
+        .result-container {
+            display: none; flex-direction: column; gap: 20px; margin-top: 40px; width: 100%;
+        }
+
+        .result-card {
+            background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid var(--gold-dim);
+            border-left: 4px solid var(--gold); border-radius: 4px; padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); opacity: 0; transform: translateY(20px);
+            animation: fadeInUp 0.6s ease forwards;
+        }
+
+        .result-card:nth-child(1) { animation-delay: 0.1s; }
+        .result-card:nth-child(2) { animation-delay: 0.2s; }
+        .result-card:nth-child(3) { animation-delay: 0.3s; }
+        .result-card:nth-child(4) { animation-delay: 0.4s; }
+
+        @keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+
+        .result-title {
+            font-family: 'Cormorant Garamond', serif; color: var(--gold);
+            font-size: 22px; font-weight: 700; margin-bottom: 15px;
+        }
+
+        .result-code {
+            font-size: 15px; line-height: 1.6; white-space: pre-line; color: #d0d0d0;
+        }
+
+        .type-description {
+            margin-top: 10px; padding-top: 15px; border-top: 1px solid rgba(212, 175, 55, 0.2);
+            font-size: 14px; line-height: 1.7; color: var(--text-muted); font-style: italic;
+        }
+
+        .recommendation {
+            margin-top: 15px; font-size: 15px; font-style: italic; color: var(--gold-hover);
+            border-top: 1px solid rgba(212, 175, 55, 0.2); padding-top: 15px;
+        }
+
+        .example-section {
+            margin-top: 40px; padding: 25px; background: rgba(212, 175, 55, 0.05);
+            border: 1px dashed var(--gold-dim); border-radius: 4px; width: 100%; box-sizing: border-box;
+        }
+
+        .example-title {
+            font-family: 'Cormorant Garamond', serif; color: var(--gold);
+            font-size: 20px; font-weight: 700; margin-bottom: 15px; text-align: center;
+        }
+
+        .example-text { font-size: 14px; line-height: 1.8; color: var(--text-muted); }
+        .example-text strong { color: var(--text-main); font-weight: 500; }
+        .example-text em { color: var(--gold); font-style: normal; font-weight: 500; }
+
+        .footer {
+            margin-top: 60px; padding-top: 30px; border-top: 1px solid var(--gold-dim);
+            width: 100%; display: flex; flex-direction: column; align-items: center;
+            gap: 20px; padding-bottom: 50px;
+        }
+
+        .footer a {
+            color: var(--gold); text-decoration: none; font-weight: 600;
+            font-size: 15px; transition: color 0.3s; letter-spacing: 1px;
+        }
+        .footer a:hover { color: var(--gold-hover); }
+
+        .consult-btn {
+            background: transparent; border: 1px solid var(--gold); color: var(--gold);
+            padding: 15px 30px; border-radius: 4px; font-size: 14px; font-weight: 600;
+            cursor: pointer; text-decoration: none; text-align: center; transition: all 0.3s;
+            display: block; width: 100%; box-sizing: border-box; letter-spacing: 1px;
+            text-transform: uppercase; font-family: 'Montserrat', sans-serif;
+        }
+
+        .consult-btn:hover {
+            background-color: var(--gold); color: #000;
+            box-shadow: 0 10px 30px rgba(212, 175, 55, 0.2);
+        }
+
+        .error { color: #ff4d4d; font-size: 14px; display: none; text-align: center; margin-top: 10px; }
+    </style>
+
+
+
+<div class="starfall-container" id="starfall"><div class="star" style="width: 3.24309px; height: 3.24309px; left: 71.4745%; animation-duration: 13.3583s; animation-delay: 11.5345s;"></div><div class="star" style="width: 1.75074px; height: 1.75074px; left: 9.18189%; animation-duration: 15.1969s; animation-delay: 7.48698s;"></div><div class="star" style="width: 3.26377px; height: 3.26377px; left: 37.79%; animation-duration: 16.5973s; animation-delay: 0.163855s;"></div><div class="star" style="width: 3.1006px; height: 3.1006px; left: 92.3372%; animation-duration: 12.7765s; animation-delay: 10.0758s;"></div><div class="star" style="width: 2.76196px; height: 2.76196px; left: 17.3144%; animation-duration: 19.7175s; animation-delay: 12.6253s;"></div><div class="star" style="width: 2.39586px; height: 2.39586px; left: 72.2695%; animation-duration: 10.897s; animation-delay: 14.7197s;"></div><div class="star" style="width: 2.35486px; height: 2.35486px; left: 88.8231%; animation-duration: 11.8216s; animation-delay: 2.25184s;"></div><div class="star" style="width: 1.45911px; height: 1.45911px; left: 34.9129%; animation-duration: 17.44s; animation-delay: 1.73168s;"></div><div class="star" style="width: 2.4177px; height: 2.4177px; left: 47.9607%; animation-duration: 13.3873s; animation-delay: 1.02188s;"></div><div class="star" style="width: 2.40767px; height: 2.40767px; left: 51.9219%; animation-duration: 12.0265s; animation-delay: 8.99623s;"></div><div class="star" style="width: 1.17092px; height: 1.17092px; left: 24.7549%; animation-duration: 19.4756s; animation-delay: 0.326701s;"></div><div class="star" style="width: 2.48948px; height: 2.48948px; left: 45.0591%; animation-duration: 18.2724s; animation-delay: 0.0644403s;"></div><div class="star" style="width: 3.4366px; height: 3.4366px; left: 88.3464%; animation-duration: 15.5755s; animation-delay: 13.1824s;"></div><div class="star" style="width: 2.10305px; height: 2.10305px; left: 2.00678%; animation-duration: 19.6726s; animation-delay: 4.03333s;"></div><div class="star" style="width: 1.94273px; height: 1.94273px; left: 3.11856%; animation-duration: 10.9554s; animation-delay: 6.18787s;"></div><div class="star" style="width: 1.62031px; height: 1.62031px; left: 34.8125%; animation-duration: 10.7642s; animation-delay: 0.225876s;"></div><div class="star" style="width: 3.14214px; height: 3.14214px; left: 46.2253%; animation-duration: 10.1712s; animation-delay: 11.8869s;"></div><div class="star" style="width: 1.23406px; height: 1.23406px; left: 50.6631%; animation-duration: 19.854s; animation-delay: 13.881s;"></div><div class="star" style="width: 1.07241px; height: 1.07241px; left: 62.3105%; animation-duration: 11.295s; animation-delay: 8.79009s;"></div><div class="star" style="width: 2.45764px; height: 2.45764px; left: 35.5102%; animation-duration: 15.4034s; animation-delay: 8.90126s;"></div><div class="star" style="width: 2.19584px; height: 2.19584px; left: 89.7195%; animation-duration: 18.5117s; animation-delay: 7.7043s;"></div><div class="star" style="width: 3.24945px; height: 3.24945px; left: 76.2628%; animation-duration: 13.3541s; animation-delay: 6.04706s;"></div><div class="star" style="width: 2.26176px; height: 2.26176px; left: 92.0428%; animation-duration: 14.9654s; animation-delay: 1.87563s;"></div><div class="star" style="width: 3.87427px; height: 3.87427px; left: 5.1945%; animation-duration: 14.501s; animation-delay: 10.8112s;"></div><div class="star" style="width: 2.3098px; height: 2.3098px; left: 64.7529%; animation-duration: 12.2558s; animation-delay: 7.65044s;"></div><div class="star" style="width: 3.50865px; height: 3.50865px; left: 19.0565%; animation-duration: 10.3473s; animation-delay: 10.2863s;"></div><div class="star" style="width: 3.55188px; height: 3.55188px; left: 30.0163%; animation-duration: 18.3855s; animation-delay: 12.6032s;"></div><div class="star" style="width: 3.37591px; height: 3.37591px; left: 59.7054%; animation-duration: 18.5767s; animation-delay: 7.03013s;"></div><div class="star" style="width: 3.37056px; height: 3.37056px; left: 54.194%; animation-duration: 13.75s; animation-delay: 1.42177s;"></div><div class="star" style="width: 1.83251px; height: 1.83251px; left: 11.7085%; animation-duration: 16.3409s; animation-delay: 3.95671s;"></div></div>
+
+<div class="content-wrapper">
+    <div class="brand-text">ЮЛИЯ ЗАГУМЁННОВА | СЦЕНАРИИ И ВЫБОР</div>
+    
+    <h1>Прогностика по чакрам</h1>
+    
+    <div class="input-group">
+        <label>Дата рождения</label>
+        <input type="text" id="dob" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off">
+    </div>
+
+    <div class="input-group">
+        <label>Год прогноза</label>
+        <input type="number" id="year" min="1900" max="2100">
+    </div>
+
+    <div class="row">
+        <div class="input-group">
+            <label>Месяц (1-12)</label>
+            <input type="number" id="month" min="1" max="12" placeholder="Опционально">
+        </div>
+        <div class="input-group">
+            <label>День (1-31)</label>
+            <input type="number" id="day" min="1" max="31" placeholder="Опционально">
+        </div>
+    </div>
+
+    <div id="error-msg" class="error"></div>
+
+    <button class="calculate-btn" id="calcBtn" onclick="calculate()">Рассчитать</button>
+
+    <div class="result-container" id="results"></div>
+
+    <div class="example-section">
+        <div class="example-title">Пример расчёта</div>
+        <div class="example-text">
+            <strong>Дата рождения:</strong> 07.10.1952<br>
+            <strong>Прогноз на:</strong> 11 октября 2026 года<br><br>
+            <em>Результат калькулятора:</em><br>
+            • Тип (число судьбы) — 7<br>
+            • Энергия года — 9/7<br>
+            • Энергия месяца — 0/7<br>
+            • Энергия дня — 0/7
+        </div>
+    </div>
+
+    <div class="footer">
+        <a href="https://t.me/YZagumennova" target="_blank" class="consult-btn">✨ Записаться на консультацию</a>
+        <a href="https://t.me/juliachakras" target="_blank">Канал @juliachakras</a>
+        <div class="brand-text" style="margin: 20px 0 0 0; font-size: 12px;">ЮЛИЯ ЗАГУМЁННОВА | СЦЕНАРИИ И ВЫБОР</div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('year').value = new Date().getFullYear();
+
+    const dobInput = document.getElementById('dob');
+    dobInput.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, ''); 
+        if (value.length > 8) value = value.substring(0, 8);
+        let formattedValue = '';
+        for (let i = 0; i < value.length; i++) {
+            if (i === 2 || i === 4) formattedValue += '.';
+            formattedValue += value[i];
+        }
+        e.target.value = formattedValue;
+    });
+
+    function createStars() {
+        const container = document.getElementById('starfall');
+        for (let i = 0; i < 30; i++) {
+            const star = document.createElement('div');
+            star.classList.add('star');
+            const size = Math.random() * 3 + 1;
+            star.style.width = `${size}px`; star.style.height = `${size}px`;
+            star.style.left = `${Math.random() * 100}%`;
+            star.style.animationDuration = `${Math.random() * 10 + 10}s`;
+            star.style.animationDelay = `${Math.random() * 15}s`;
+            container.appendChild(star);
+        }
+    }
+    createStars();
+
+    const typeDescriptions = {
+        1: "Ваша задача — лидерство, новаторство и умение вести за собой. Вы обладаете самой импульсивной типологией: способны быстро принимать решения и действовать, пока другие сомневаются. У вас сильная связь с Божественным потоком, рождающая гениальные идеи. Ваш путь к успеху лежит через смелую реализацию своих замыслов и креативный подход. Вы прирожденный руководитель: харизматичный, пунктуальный и целеустремленный. Главное — избегать гордыни, учиться слушать других и направлять свою энергию в созидание, а не в подавление.",
+        2: "Ваша задача — выстраивать отношения и приходить к целям через партнёрство и дипломатию. Вы невероятно чувствительны, тонко улавливаете настроения людей и обладаете глубокой интуицией. Ваш путь к успеху — через гармонию, заботу об окружающих и умение сглаживать острые углы. Вы прирожденный психолог по наитию, ценитель красоты и эстетики. Важно не растворяться в других, не впадать в жертву и учиться выстраивать личные границы. Развивайте телесные таланты и помните, что искренняя забота о других всегда возвращается к вам любовью и поддержкой.",
+        3: "Ваша задача — найти свою аутентичность и смело выражать её через творчество. Вы созданы, чтобы вдохновлять, созидать и получать удовольствие от каждого момента жизни. Ваш путь к успеху лежит через раскрытие творческих талантов, ораторское мастерство и создание команды единомышленников. Вы щедры, оптимистичны и обладаете бриллиантовым блеском, притягивающим людей. Главное — быть, а не казаться, не гнаться за понтами и научиться проигрывать без саморазрушения. Смело материализуйте свои идеи, ведь ваш дар — сила намерения, способная воплотить в жизнь любую мечту.",
+        4: "Ваша задача — создавать фундаментальное и долговечное, что не потеряет свою ценность с годами. Вы практичны, дисциплинированы, надежны и обладаете глубокой внутренней силой. Ваш путь к успеху — через настойчивость, трудолюбие и преодоление жизненных испытаний. Вы умеете отличать шедевр от подделки, как в вещах, так и в людях, и всегда говорите правду. Ближе к зрелости в вас раскрываются мощные лидерские качества и экстраординарные способности. Важно преодолеть страх перемен, избавиться от гордыни и позволить себе верить в высшие силы и свои таланты.",
+        5: "Ваша задача — идти своей дорогой, реализовывать потенциал через новаторство и прогрессивные взгляды. Вы обожаете перемены, легко адаптируетесь и обладаете блестящим аналитическим умом. Ваш путь к успеху лежит через свободу, путешествия и нестандартный подход к любому делу. Вы харизматичны, популярны и способны увлечь за собой массы своими идеями. Главное — не разбрасываться, доводить начатое до конца и не бояться ответственности. Доверяйте своей интуиции, ведь именно через оригинальное видение вы способны преобразовать мир и создать новые законы.",
+        6: "Ваша задача — служение миру, обучение других и наполнение пространства гармонией. Вы способны работать с огромным объёмом информации и обладаете мощным учительским даром. Ваш путь к успеху — через преодоление трудностей, честность и безусловную любовь к людям. Вы эстет, стремящийся к совершенству, умеющий уравновешивать конфликтующие стороны. Важно не поддаваться страху финансовых потерь и не пытаться поучать других без просьбы. Преодолевая испытания с милосердием, вы обретаете истинную мудрость и яснознание, становясь совершенным проводником.",
+        7: "Ваша задача — глубокое исследование, познание себя и несение духовности в мир. Вы обладаете выдающимся интеллектом, способностью к концентрации и тонкой интуицией. Ваш путь к успеху — через развитие веры в себя, анализ и духовный поиск. Вы легко распознаете ложь, цените уединение и способны возрождаться, как феникс, после любых кризисов. Главное — не уходить в иллюзии и самоизоляцию, а действовать, воплощая свои мечты в реальность. Преодолев страх осуждения и впустив духовность в свою жизнь, вы становитесь невероятно сильным наставником.",
+        8: "Ваша задача — научиться обращаться с ресурсами и деньгами, сохраняя баланс духовного и материального. Вы прирожденный лидер, обладающий финансовым чутьем, проницательностью и мудростью. Ваш путь к успеху — через честность, управление процессами и помощь другим в продвижении. Вы видите причинно-следственные связи и способны решать самые сложные кризисные задачи. Главное — не идти по головам и не использовать людей в корыстных целях. Когда вы помогаете от души, не требуя ничего взамен, Вселенная одаривает вас стабильным изобилием.",
+        9: "Ваша задача — совершенствоваться и приносить пользу миру через альтруизм и служение. Вы обладаете глубокой интуицией, мультипотенциалом и даром безусловной любви. Ваш путь к успеху — через созидательную деятельность, философию и развитие творческих способностей. Вы способны генерировать уникальные идеи и становиться лидером духовных или социальных движений. Главное — держать под контролем свои эмоции, не впадать в жертву и не нарушать чужие границы. Отдавая миру свои таланты и свет, вы всегда получаете взамен многократно больше."
+    };
+
+    const descriptions = {
+        1: {
+            "1/2": "Потенциал в сфере работы руками и заботы о теле: массаж, бьюти-сфера, танцы. В негативе — агрессия, нарушение границ.\n👉 Рекомендация: Реализуйте себя через творчество и заботу о других. Избегайте конфликтов и учитесь отстаивать свои границы мягко.",
+            "2/3": "Тема семейного бизнеса, поддержки рода, материальная помощь от семьи. В негативе — зависимость, токсичные родители, утечки денег.\n👉 Рекомендация: Укрепляйте связь с семьёй, но не растворяйтесь в чужих проблемах. Контролируйте финансы, избегайте долгов.",
+            "3/4": "Эмоциональность, артистизм, исцеление через эмоции, психология, блогерство. В негативе — эмоциональный вампиризм, истерики.\n👉 Рекомендация: Направляйте эмоции в творчество. Делитесь чувствами экологично, не манипулируйте окружающими.",
+            "4/5": "Яркая харизма, публичность, эзотерик, врач, наставник. В негативе — холодность, манипуляции, предательство.\n👉 Рекомендация: Развивайте искренность и эмпатию. Используйте харизму для помощи другим, а не для личной выгоды.",
+            "5/6": "Стремление к обучению, трансформация, коуч, астролог, оратор. В негативе — нарушение закона, манипуляции, воровство идей.\n👉 Рекомендация: Обучайтесь и делитесь знаниями честно. Уважайте чужой труд, создавайте своё.",
+            "6/7": "Тяга к знаниям, мультипотенциал, креативный лидер, наставник. В негативе — поверхностность, псевдомудрость, гордыня.\n👉 Рекомендация: Углубляйтесь в одну сферу, не распыляйтесь. Будьте скромны и открыты к обратной связи.",
+            "7/8": "Трансформация, проводник высших ценностей, инноватор, ясновидение. В негативе — мания величия, паранойя, страхи.\n👉 Рекомендация: Доверяйте интуиции, но проверяйте факты. Избегайте изоляции и идеализации себя.",
+            "8/9": "Глубочайшая трансформация, эзотерика, психология, мудрец. В негативе — утрата смыслов, кризисы, суицидальные наклонности.\n👉 Рекомендация: Ищите смысл через служение и помощь другим. Не замыкайтесь, обращайтесь за поддержкой.",
+            "9/1": "Физическая сила, харизма, танец, спорт, сцена, лидер. В негативе — травмы, агрессия, страхи, апатия.\n👉 Рекомендация: Заботьтесь о теле, но избегайте перенапряжения. Направляйте энергию в созидание, не в подавление.",
+            "0/1": "Период открытых возможностей, лёгкости, удачи. В негативе — апатия, бездействие, травмы.\n👉 Рекомендация: Действуйте! Не бойтесь начинать новое. Избегайте лени и пессимизма."
+        },
+        2: {
+            "1/3": "Активность, самостоятельность, спорт, движение, командировки. В негативе — пренебрежение телом, вредные привычки.\n👉 Рекомендация: Заботьтесь о физическом здоровье. Найдите баланс между активностью и отдыхом.",
+            "2/4": "Душевное партнёрство, родственная душа, интуиция, забота. В негативе — зависимость, эмоциональный вампиризм, драматизм.\n👉 Рекомендация: Стройте здоровые отношения без жертвенности. Учитесь говорить «нет».",
+            "3/5": "Мода, стиль, творчество, фриланс, блогер, авторитет. В негативе — тяга к веществам, зависимость от публичности.\n👉 Рекомендация: Развивайте уникальный стиль, но не гонитесь за признанием. Следите за здоровьем.",
+            "4/6": "Передача знаний, интуиция, таролог, целитель, благотворительность. В негативе — эмоциональный террор, манипуляции.\n👉 Рекомендация: Помогайте искренне, не навязываясь. Слушайте интуицию, но проверяйте факты.",
+            "5/7": "Творчество, правда, борьба за справедливость, блогер, писатель. В негативе — нестабильность, конфликты, замкнутость.\n👉 Рекомендация: Говорите правду, но избегайте агрессии. Ищите стабильность через творчество.",
+            "6/8": "Мощная учительская задача, обучение, создание продуктов, психолог. В негативе — раздвоение личности, жертвенность.\n👉 Рекомендация: Развивайте целостность. Будьте последовательны в словах и делах.",
+            "7/9": "Сверхчувствительность, интуиция, творчество, эзотерик, дизайнер. В негативе — нытьё, зависть, прокрастинация.\n👉 Рекомендация: Верьте в себя, действуйте, не завидуйте. Творчество — ваш ресурс.",
+            "8/1": "Самостоятельность, внутренняя опора, харизма, справедливость. В негативе — инфантильность, лень, перекладывание ответственности.\n👉 Рекомендация: Берите ответственность на себя. Развивайте внутренний стержень.",
+            "9/2": "Задача рода, семейные ценности, опора рода, семейный психолог. В негативе — тяжёлые родовые сценарии, аборты, измены.\n👉 Рекомендация: Проработайте родовые сценарии. Стройте гармоничные отношения в семье.",
+            "0/2": "Период подарков судьбы, нужных людей, ресурсов. В негативе — скандалы, болезни, одиночество.\n👉 Рекомендация: Будьте открыты миру, но сохраняйте разборчивость. Избегайте конфликтов."
+        },
+        3: {
+            "1/4": "Тяга к справедливости, исцеление словом, хэндмейд, йога. В негативе — ненависть к себе, апатия, лень.\n👉 Рекомендация: Служите другим через творчество и заботу. Любите себя и своё тело.",
+            "2/5": "Творчество, оригинальные идеи, яркий партнёр, дипломатичность. В негативе — конфликтность, абьюз, разводы.\n👉 Рекомендация: Стройте отношения на равных. Развивайте дипломатичность и уважение к партнёру.",
+            "3/6": "Дар зарабатывать на информации, блогинг, продажи, саморазвитие. В негативе — зависимость от соцсетей, мошенничество.\n👉 Рекомендация: Зарабатывайте честно, делитесь ценностью. Избегайте зависимости от лайков.",
+            "4/7": "Потоковая интуиция, исцеление словом, эзотерик, врач. В негативе — интриги, ложь, двойные стандарты.\n👉 Рекомендация: Будьте честны с собой и другими. Развивайте интуицию через тишину.",
+            "5/8": "Нестабильный творческий поток, музыка, поэзия, артист. В негативе — конфликтность, истерики, вампиризм.\n👉 Рекомендация: Направляйте хаос в творчество. Избегайте провокаций и истерик.",
+            "6/9": "Наставник, учитель, структурирование знаний, гениальность. В негативе — деградация мышления, паранойя, истерики.\n👉 Рекомендация: Обучайте других, но оставайтесь учеником. Структурируйте знания.",
+            "7/1": "Баланс духовного и материального, материализация идей, астролог, музыкант. В негативе — паранойя, мании, тревожность.\n👉 Рекомендация: Воплощайте идеи в жизнь. Доверяйте миру, не тревожьтесь по пустякам.",
+            "8/2": "Трансформация через отношения, магия, эзотерика, нумеролог. В негативе — шаткое состояние, депрессии, саморазрушение.\n👉 Рекомендация: Ищите опору в себе, не в партнёре. Занимайтесь духовными практиками.",
+            "9/3": "Предприниматель, блогер, активность, деньги, дисциплина. В негативе — бедность, долги, зависимости, финансовые махинации.\n👉 Рекомендация: Будьте дисциплинированы, не берите долги. Зарабатывайте честным трудом.",
+            "0/3": "Период высокой энергии материализации, лёгкости, реализации задуманного. В негативе — апатия, хаос, импульсивные траты.\n👉 Рекомендация: Действуйте, но планируйте бюджет. Не поддавайтесь импульсам."
+        },
+        4: {
+            "1/5": "Харизма, лидерство, сила слова. Блогер, спикер, тренер. В негативе — импульсивность, нетерпимость, агрессия.\n👉 Рекомендация: Вдохновляйте, но не давите. Учитесь слушать и слышать других.",
+            "2/6": "Интуитивная мудрость, обучение, забота, преподаватель, психолог. В негативе — созависимость, потеря себя.\n👉 Рекомендация: Помогайте, не растворяясь в других. Развивайте мудрость через практику.",
+            "3/7": "Интуиция, свобода, духовный поиск, вдохновитель. В негативе — беспокойство, потеря ориентиров, бегство.\n👉 Рекомендация: Ищите свободу внутри, а не снаружи. Не убегайте от проблем.",
+            "4/8": "Стабильность, сакральная глубина, реформатор, эзотерик. В негативе — застревание в прошлом, страх перемен.\n👉 Рекомендация: Меняйтесь, не бойтесь нового. Сохраняйте связь с корнями, но смотрите вперёд.",
+            "5/9": "Яркость, артистизм, дар выражать истину, актёр, блогер. В негативе — показушность, зависимость от одобрения.\n👉 Рекомендация: Будьте собой, не играйте роль. Цените внутреннее, а не внешнее.",
+            "6/1": "Связь с телом, знание, практичность, ментор, эксперт. В негативе — оторванность от тела, изоляция, духовная гордыня.\n👉 Рекомендация: Заботьтесь о теле, не уходите в абстракции. Будьте примером.",
+            "7/2": "Духовная женственность, эмпатия, медиум, целитель, семейный терапевт. В негативе — жертвенность, зависимость от любви.\n👉 Рекомендация: Любите себя, не ищите любви на стороне. Развивайте женскую силу.",
+            "8/3": "Энергия реализации, харизма, медиатор, реформатор, продюсер. В негативе — тирания, ментальный контроль, манипуляции.\n👉 Рекомендация: Реализуйте идеи без давления. Будьте честны и открыты.",
+            "9/4": "Мудрость, системное мышление, духовная устойчивость, автор. В негативе — жёсткость, догматизм, обособленность.\n👉 Рекомендация: Делитесь мудростью мягко. Избегайте догм и категоричности.",
+            "0/4": "Период стабильности, структурности, завершения проектов. В негативе — стагнация, скука, страх перемен.\n👉 Рекомендация: Завершайте дела, не застревайте. Будьте открыты новому."
+        },
+        5: {
+            "1/6": "Эксперт, новатор, преподаватель. Развитие логики, систематизация. В негативе — гордыня, жёсткость, давление.\n👉 Рекомендация: Делитесь знаниями без высокомерия. Учитесь у других.",
+            "2/7": "Духовный проводник, целитель, интуиция, женские круги. В негативе — зависимость от чужого мнения, тревожность.\n👉 Рекомендация: Доверяйте себе, не оглядывайтесь на других. Практикуйте спокойствие.",
+            "3/8": "Трансформация, коуч, медиапсихолог, стратег, продюсер. В негативе — манипуляции, провокации, деструктив.\n👉 Рекомендация: Трансформируйте через созидание, не через разрушение. Будьте честны.",
+            "4/9": "Харизма, артистизм, оратор, блогер, организатор. В негативе — зависимость от внимания, показное поведение.\n👉 Рекомендация: Будьте искренни, не играйте. Делайте дело, а не собирайте лайки.",
+            "5/1": "Телесная харизма, тренер, актёр, ведущий, яркая внешность. В негативе — отторжение тела, зажатость, комплексы.\n👉 Рекомендация: Любите своё тело, работайте над уверенностью. Не зацикливайтесь на внешности.",
+            "6/2": "Дар чувствовать других, терапевт, нумеролог, преподаватель. В негативе — выгорание, жертвенность, спасательство.\n👉 Рекомендация: Помогайте без ущерба себе. Соблюдайте энергетическую гигиену.",
+            "7/3": "Тонкая настройка на потоки, интуиция, эзотерик, художник, поэт. В негативе — нестабильность, потеря фокуса, изоляция.\n👉 Рекомендация: Соединяйте творчество с дисциплиной. Не уходите в одиночество.",
+            "8/4": "Целительская энергия, эзотерик, мастер ритуалов, магнетизм. В негативе — апатия, депрессия, саморазрушение.\n👉 Рекомендация: Исцеляйте других, но не забывайте о себе. Избегайте саморазрушения.",
+            "9/5": "Харизма, интеллект, оратор, блогер, ведущий, голос поколения. В негативе — зависть, манипуляция, лживость.\n👉 Рекомендация: Будьте честны, не манипулируйте. Служите идее, а не амбициям.",
+            "0/5": "Открытие творческого потока, вдохновение, новые идеи, лёгкость в реализации. В негативе — прокрастинация, выгорание, страх выступать.\n👉 Рекомендация: Творите не откладывая. Не бойтесь сцены, выходите в свет."
+        },
+        6: {
+            "1/7": "Соединение тела и духа, лидер, учитель, проводник. В негативе — гордыня, фанатизм, контроль.\n👉 Рекомендация: Ведите за собой мудро, без давления. Сохраняйте баланс духа и тела.",
+            "2/8": "Чувствительность к потокам, трансформация через отношения, энерготерапевт. В негативе — зависимость, манипуляции, обиды.\n👉 Рекомендация: Трансформируйтесь через любовь, не через боль. Не манипулируйте.",
+            "3/9": "Лидер, предприниматель, визионер, спикер, эксперт. В негативе — страх неуспеха, зависть, обесценивание.\n👉 Рекомендация: Верьте в свой успех, не завидуйте другим. Делитесь славой с командой.",
+            "4/1": "Стабильность, сила тела, телесные практики, массаж, фитнес. В негативе — лень, апатия, застревание в рутине.\n👉 Рекомендация: Двигайтесь, заботьтесь о теле. Не застревайте в бытовой рутине.",
+            "5/2": "Осознанная коммуникация, психолог, оратор, блогер. В негативе — манипуляции, жертвенность, токсичные отношения.\n👉 Рекомендация: Говорите правду, не играйте роль. Стройте здоровые отношения.",
+            "6/3": "Интеллект, самореализация, авторские методики, эксперт. В негативе — выгорание, страх ошибки, навязчивые мысли.\n👉 Рекомендация: Учитесь отдыхать, не перегружайте мозг. Ошибки — часть пути.",
+            "7/4": "Духовная зрелость, принятие, интуиция, родовой терапевт. В негативе — отрешённость, замкнутость, уныние.\n👉 Рекомендация: Принимайте мир и людей, не замыкайтесь. Ищите радость в малом.",
+            "8/5": "Магический код, стратег, медиум, наставник, ясновидение. В негативе — подавление, контроль, мизантропия.\n👉 Рекомендация: Используйте дар во благо, не для контроля. Уважайте свободу других.",
+            "9/6": "Гениальность, интеллект, преподаватель, автор курса, коуч. В негативе — гордыня, духовный снобизм, обесценивание.\n👉 Рекомендация: Учите, но оставайтесь учеником. Слушайте и уважайте других.",
+            "0/6": "Открытие новых горизонтов обучения, инсайты, понимание пути. В негативе — выгорание, потеря смысла, прокрастинация.\n👉 Рекомендация: Ищите смысл в процессе, не только в результате. Отдыхайте без чувства вины."
+        },
+        7: {
+            "1/8": "Внутренняя сила, воин духа, юрист, врач, наставник. В негативе — подавленность, агрессия, ментальное насилие.\n👉 Рекомендация: Отстаивайте справедливость, но без агрессии. Защищайте слабых, но не становитесь тираном.",
+            "2/9": "Сила любви, доброты, помощь другим, психолог, духовный партнёр. В негативе — жертвенность, потеря себя.\n👉 Рекомендация: Любите, не теряя себя. Помогайте без ущерба собственным интересам.",
+            "3/1": "Активность, предприимчивость, бизнес, публичность. В негативе — страх неудачи, гнев, импульсивность.\n👉 Рекомендация: Действуйте решительно, но не импульсивно. Учитесь управлять гневом.",
+            "4/2": "Эмпатичность, теплота, хранитель, целитель, педагог. В негативе — жертвенность, зависимость, низкая самооценка.\n👉 Рекомендация: Заботьтесь о других, не забывая о себе. Повышайте самооценку через маленькие победы.",
+            "5/3": "Харизма, артистизм, оратор, блогер, писатель. В негативе — прокрастинация, поверхностность, эмоциональные качели.\n👉 Рекомендация: Проявляйтесь, но не будьте поверхностны. Завершайте начатое, избегайте качелей.",
+            "6/4": "Интеллектуальная зрелость, духовная глубина, преподаватель, эзотерик. В негативе — психическая уязвимость, контроль, категоричность.\n👉 Рекомендация: Учите мягко, не давите. Развивайте психическую устойчивость через практики.",
+            "7/5": "Духовный оратор, пророк, вдохновитель, писатель, подкастер. В негативе — зависимость от признания, гордыня, уязвимость.\n👉 Рекомендация: Вдохновляйте, не ищите похвалы. Будьте скромны и открыты критике.",
+            "8/6": "Мистический код, дар видеть будущее, таролог, астролог, медиум. В негативе — замкнутость, пессимизм, обесценивание.\n👉 Рекомендация: Доверяйте интуиции, но не уходите в изоляцию. Избегайте пессимизма.",
+            "9/7": "Духовный поток, сакральная миссия, учитель, писатель, философ. В негативе — оторванность, одиночество, отторжение материального.\n👉 Рекомендация: Служите людям, но не отрывайтесь от реальности. Цените материальное как опору.",
+            "0/7": "Период духовного раскрытия, инсайтов, поддержки Вселенной. В негативе — одиночество, депрессия, потеря смысла.\n👉 Рекомендация: Доверяйте Вселенной, но не избегайте людей. Не уходите в депрессию, ищите единомышленников."
+        },
+        8: {
+            "1/9": "Сила, независимость, лидер, предприниматель. В негативе — агрессия, тирания, подавление.\n👉 Рекомендация: Лидируйте, но не подавляйте. Используйте силу для созидания, не для разрушения.",
+            "2/1": "Сила в отношениях, внутренняя устойчивость, опора, партнёрство. В негативе — подавление, контроль, тирания.\n👉 Рекомендация: Будьте опорой, но не тираном. Уважайте свободу партнёра.",
+            "3/2": "Харизма, привлекательность, творчество в отношениях, блогер, психолог. В негативе — нестабильность, зависимость, ревность.\n👉 Рекомендация: Стройте отношения на доверии, не на ревности. Развивайте харизму без манипуляций.",
+            "4/3": "Организатор, лидер, тренер, координатор, юмор. В негативе — импульсивность, хаос, конфликтность.\n👉 Рекомендация: Организуйте процесс, но не создавайте хаос. Будьте дипломатичны.",
+            "5/4": "Талант к преподаванию, системное мышление, тренер, автор. В негативе — ментальный контроль, упрямство, конфликтность.\n👉 Рекомендация: Учите системно, но без давления. Уважайте чужое мнение.",
+            "6/5": "Интеллектуальный канал, передача знаний, философ, ментор. В негативе — гордыня, ментальное давление, духовное превосходство.\n👉 Рекомендация: Передавайте знания, не возвышаясь. Будьте ментором, а не гуру.",
+            "7/6": "Духовный код, контакт с Высшим, яснознание, медиум. В негативе — изоляция, апатия, депрессия, уход в иллюзии.\n👉 Рекомендация: Развивайте духовность, но не уходите в иллюзии. Сохраняйте связь с реальностью.",
+            "8/7": "Соединение власти и духовности, мистик, философ, гуру, реформатор. В негативе — гиперконтроль, тирания, духовное одиночество.\n👉 Рекомендация: Объединяйте власть и мудрость, но не становитесь тираном. Избегайте духовного одиночества.",
+            "9/8": "Мистицизм, трансформация, сакральная глубина, эзотерик, реформатор. В негативе — погружение в тьму, депрессии, манипуляции.\n👉 Рекомендация: Трансформируйте тьму в свет. Не манипулируйте, служите людям.",
+            "0/8": "Период сакральных трансформаций, инициаций, перестройки. В негативе — депрессии, апатия, потеря смысла.\n👉 Рекомендация: Меняйтесь осознанно, не бойтесь инициаций. Ищите смысл в трансформации."
+        },
+        9: {
+            "1/1": "Усиление Муладхары: сила воли, выносливость, дар строить, быть опорой. В негативе — гиперконтроль, давление, агрессия.\n👉 Рекомендация: Стройте надёжное, но не давите. Развивайте выносливость без агрессии.",
+            "2/2": "Сила женственности, заботы, интуиции. Хранитель, терапевт. В негативе — жертвенность, зависимость, тревожность.\n👉 Рекомендация: Заботьтесь о других, не теряя себя. Доверяйте интуиции, но будьте смелее.",
+            "3/3": "Харизма, лёгкость, вдохновение, артист, блогер, медиатор. В негативе — нестабильность, зависимость от признания.\n👉 Рекомендация: Вдохновляйте, не ищите одобрения. Будьте лёгкими, но не поверхностными.",
+            "4/4": "Системность, стабильность, честность, структура, педагог, строитель. В негативе — зажатость, страх перемен, контроль.\n👉 Рекомендация: Стройте системы, но будьте гибкими. Избегайте страха перед новым.",
+            "5/5": "Творческий поток, харизма, самовыражение, спикер, писатель. В негативе — страх самовыражения, зависть, жажда признания.\n👉 Рекомендация: Творите свободно, не завидуйте. Выражайте себя искренне.",
+            "6/6": "Мудрость, аналитика, учитель, эзотерик, проводник. В негативе — гордыня, отрешённость, интеллектуальное превосходство.\n👉 Рекомендация: Делитесь мудростью без высокомерия. Оставайтесь доступными для других.",
+            "7/7": "Пророк, мистик, духовный лидер, осознанность, служение. В негативе — оторванность, депрессия, жертвенность.\n👉 Рекомендация: Служите людям, не отрываясь от земли. Избегайте депрессии через помощь другим.",
+            "8/8": "Сакральная сила, трансформация, реформатор, медиум, проводник. В негативе — погружение в тьму, депрессия, манипуляции.\n👉 Рекомендация: Трансформируйте энергию в свет. Не манипулируйте, будьте проводником добра.",
+            "9/9": "Универсальность, целостность, пробуждение души, масштаб, учитель. В негативе — апатия, одиночество, кризис смысла.\n👉 Рекомендация: Помогайте другим обрести смысл. Не замыкайтесь в одиночестве, масштабируйте добро.",
+            "0/9": "Период сакральной зрелости, завершения большого пути, перезапуска. В негативе — чувство пустоты, потери, одиночества.\n👉 Рекомендация: Завершайте старое с благодарностью. Доверяйте новому циклу, не пугайтесь пустоты."
+        }
+    };
+
+    function reduceNum(num) {
+        let n = Math.abs(num);
+        while (n > 9) {
+            n = String(n).split('').reduce((sum, d) => sum + parseInt(d), 0);
+        }
+        return n;
+    }
+
+    function calculate() {
+        const dobInput = document.getElementById('dob').value;
+        const yearInput = document.getElementById('year').value;
+        const monthInput = document.getElementById('month').value;
+        const dayInput = document.getElementById('day').value;
+        const calcBtn = document.getElementById('calcBtn');
+        
+        const errorDiv = document.getElementById('error-msg');
+        const resultsDiv = document.getElementById('results');
+        errorDiv.style.display = 'none';
+        resultsDiv.style.display = 'none';
+        resultsDiv.innerHTML = '';
+
+        const dobRegex = /^(\d{2})\.(\d{2})\.(\d{4})$/;
+        if (!dobRegex.test(dobInput)) { showError("Введите дату рождения в формате ДД.ММ.ГГГГ"); return; }
+
+        const match = dobInput.match(dobRegex);
+        const d = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10);
+        const y = parseInt(match[3], 10);
+        
+        const birthDate = new Date(y, m - 1, d);
+        if (birthDate.getDate() !== d || birthDate.getMonth() !== m - 1 || birthDate.getFullYear() !== y) {
+            showError("Неверная дата рождения"); return;
+        }
+
+        if (!yearInput) { showError("Укажите год прогноза"); return; }
+
+        const forecastYear = parseInt(yearInput, 10);
+        const forecastMonth = monthInput ? parseInt(monthInput, 10) : null;
+        const forecastDay = dayInput ? parseInt(dayInput, 10) : null;
+
+        if (forecastMonth && (forecastMonth < 1 || forecastMonth > 12)) { showError("Месяц должен быть от 1 до 12"); return; }
+        if (forecastDay && !forecastMonth) { showError("Для расчёта дня укажите месяц"); return; }
+        if (forecastDay && (forecastDay < 1 || forecastDay > 31)) { showError("День должен быть от 1 до 31"); return; }
+
+        calcBtn.classList.add('loading');
+
+        setTimeout(() => {
+            const sumDigits = String(d) + String(m) + String(y);
+            let typeSum = sumDigits.split('').reduce((sum, digit) => sum + parseInt(digit), 0);
+            const type = reduceNum(typeSum);
+
+            const ddmmStr = String(d).padStart(2, '0') + String(m).padStart(2, '0');
+            const baseCode = (BigInt(ddmmStr) * BigInt(y)).toString();
+
+            const yearIndex = (forecastYear - y) % baseCode.length;
+            const safeYearIndex = yearIndex < 0 ? yearIndex + baseCode.length : yearIndex;
+            const yearDigit = parseInt(baseCode[safeYearIndex], 10);
+            const yearY = reduceNum(yearDigit + type);
+            const yearCodeStr = `${yearDigit}/${yearY}`;
+
+            let monthCodeStr = null;
+            if (forecastMonth) {
+                const intermediateYearCode = (BigInt(ddmmStr) * BigInt(y) * BigInt(forecastYear)).toString();
+                let mStr = intermediateYearCode;
+                while (mStr.length < 12) mStr += mStr[0];
+                mStr = mStr.substring(0, 12);
+                const monthDigit = parseInt(mStr[forecastMonth - 1], 10);
+                const monthY = reduceNum(monthDigit + type);
+                monthCodeStr = `${monthDigit}/${monthY}`;
+            }
+
+            let dayCodeStr = null;
+            if (forecastMonth && forecastDay) {
+                const intermediateDayCode = (BigInt(ddmmStr) * BigInt(y) * BigInt(forecastYear) * BigInt(forecastMonth)).toString();
+                const cyclicStr = intermediateDayCode.repeat(4);
+                const dayDigit = parseInt(cyclicStr[forecastDay - 1], 10);
+                const dayY = reduceNum(dayDigit + type);
+                dayCodeStr = `${dayDigit}/${dayY}`;
+            }
+
+            let html = '';
+            html += createResultCard(`Ваш тип (число судьбы) — ${type}`, '', '', typeDescriptions[type]);
+            html += createResultCard(`Энергия года — ${yearCodeStr}`, descriptions[type][yearCodeStr], '', '');
+
+            if (monthCodeStr) {
+                html += createResultCard(`Энергия месяца — ${monthCodeStr}`, descriptions[type][monthCodeStr], '', '');
+            }
+
+            if (dayCodeStr) {
+                html += createResultCard(`Энергия дня — ${dayCodeStr}`, descriptions[type][dayCodeStr], '', '');
+            }
+
+            resultsDiv.innerHTML = html;
+            resultsDiv.style.display = 'flex';
+            
+            calcBtn.classList.remove('loading');
+        }, 800);
+    }
+
+    function createResultCard(title, text, id, typeDesc) {
+        let descText = text;
+        let recText = '';
+        const recIndex = text.indexOf('👉 Рекомендация:');
+        if (recIndex !== -1) {
+            descText = text.substring(0, recIndex).trim();
+            recText = text.substring(recIndex).trim();
+        }
+
+        let typeDescHtml = '';
+        if (typeDesc) {
+            typeDescHtml = `<div class="type-description">${typeDesc}</div>`;
+        }
+
+        return `
+            <div class="result-card" id="${id}">
+                <div class="result-title">${title}</div>
+                <div class="result-code">${descText}</div>
+                ${typeDescHtml}
+                <div class="recommendation">${recText}</div>
+            </div>
+        `;
+    }
+
+    function showError(msg) {
+        const errorDiv = document.getElementById('error-msg');
+        errorDiv.textContent = msg;
+        errorDiv.style.display = 'block';
+    }
+</script>
+
+
+
+			
+		
+</body></html>
